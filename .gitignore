@@ -1,0 +1,21 @@
+node_modules
+dist
+.DS_Store
+*.log
+.vite
+
+# Server-generated content
+server/data
+server/storage
+server/node_modules
+
+# Environment
+.env
+.env.local
+
+# Vercel
+.vercel
+
+# Editor
+.idea
+.vscode
