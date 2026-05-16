@@ -59,6 +59,23 @@ export const FLOW_TYPES = {
 
 export const TYPE_KEYS = Object.keys(FLOW_TYPES);
 
+// How feature / bug / test flows relate in the "Related" panel. Each section
+// lists links of the given types and offers a picker filtered to those types.
+export const LINK_SECTIONS = {
+  feature: [
+    { label: "Bugs for this feature", types: ["bug"] },
+    { label: "Test cases", types: ["test"] },
+  ],
+  bug: [
+    { label: "Parent feature", types: ["feature"] },
+    { label: "Test cases", types: ["test"] },
+  ],
+  test: [
+    { label: "Covers feature", types: ["feature"] },
+    { label: "Validates bugs", types: ["bug"] },
+  ],
+};
+
 export const STATUS_KEYS = Object.keys(STATUS);
 export const BUG_STATUS_KEYS = Object.keys(BUG_STATUS);
 

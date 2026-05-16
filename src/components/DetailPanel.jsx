@@ -2,9 +2,14 @@ import { useEffect, useState } from "react";
 import { C, PRIORITY, FLOW_TYPES, TYPE_KEYS, MAX_RECORDINGS_PER_FLOW, QUALITY_PRESETS, lbl, inp, statusInfo, statusKeysFor, defaultStatusFor } from "../theme.js";
 import { RecordingItem } from "./RecordingItem.jsx";
 import { NotesEditor } from "./NotesEditor.jsx";
+import { RelatedFlows } from "./RelatedFlows.jsx";
 
 export function DetailPanel({
   flow,
+  allFlows,
+  onLinkFlow,
+  onUnlinkFlow,
+  onOpenFlow,
   onUpdate,
   onDeleteRequest,
   onClose,
@@ -137,6 +142,13 @@ export function DetailPanel({
             </div>
           )}
         </div>
+
+        <RelatedFlows
+          flow={flow}
+          allFlows={allFlows || []}
+          onLink={onLinkFlow}
+          onUnlink={onUnlinkFlow}
+          onOpenFlow={onOpenFlow} />
 
         <NotesEditor value={notes} onChange={setNotes}
           placeholder={"1. Navigate to login\n2. Enter expired credentials\n3. Observe error state\n\n**Edge cases**, observations…"} />

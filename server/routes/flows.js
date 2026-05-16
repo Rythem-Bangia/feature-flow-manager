@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { FlowsRepo } from "../db.js";
+import { FlowsRepo, LinksRepo } from "../db.js";
 import { getStorage } from "../storage.js";
 
 const router = Router();
@@ -43,6 +43,37 @@ router.delete("/:id", async (req, res, next) => {
       await storage.remove({ filename: rec.filename, blobUrl: rec.blobUrl });
     }
     res.json({ ok: true });
+  } catch (e) { next(e); }
+});
+
+// Link two flows (feature ↔ bug ↔ test). Stores both directions so either
+// side can query its related items without extra joins.
+router.post("/:id/links", async (req, res, next) => {
+  try {
+    const targetId = req.body?.targetId;
+    if (!targetId) return res.status(400).json({ error: "targetId is required" });
+    if (targetId === req.params.id) return res.status(400).json({ error: "Cannot link a flow to itself" });
+    await LinksRepo.link(req.params.id, targetId);
+    const [source, target] = await Promise.all([
+      FlowsRepo.get(req.params.id),
+      FlowsRepo.get(targetId),
+    ]);
+    res.json({ source, target });
+  } catch (e) {
+    if (e.message === "Flow not found") return res.status(404).json({ error: e.message });
+    next(e);
+  }
+});
+
+router.delete("/:id/links/:targetId", async (req, res, next) => {
+  try {
+    await LinksRepo.unlink(req.params.id, req.params.targetId);
+    const [source, target] = await Promise.all([
+      FlowsRepo.get(req.params.id),
+      FlowsRepo.get(req.params.targetId),
+    ]);
+    if (!source) return res.status(404).json({ error: "Flow not found" });
+    res.json({ source, target: target || null });
   } catch (e) { next(e); }
 });
 

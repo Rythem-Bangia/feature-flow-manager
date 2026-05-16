@@ -190,6 +190,38 @@ export default function App() {
     }
   }, [toast]);
 
+  const mergeLinkPair = (list, source, target) => list.map((f) => {
+    if (source && f.id === source.id) return { ...f, ...source };
+    if (target && f.id === target.id) return { ...f, ...target };
+    return f;
+  });
+
+  const linkFlow = useCallback(async (fromId, targetId) => {
+    let snapshot = null;
+    setFlows((p) => { snapshot = p; return p; });
+    try {
+      const { source, target } = await api.linkFlows(fromId, targetId);
+      setFlows((p) => mergeLinkPair(p, source, target));
+      toast.push("Flows linked", { variant: "success" });
+    } catch (e) {
+      if (snapshot) setFlows(snapshot);
+      toast.push(e.message || "Could not link flows", { variant: "error" });
+    }
+  }, [toast]);
+
+  const unlinkFlow = useCallback(async (fromId, targetId) => {
+    let snapshot = null;
+    setFlows((p) => { snapshot = p; return p; });
+    try {
+      const { source, target } = await api.unlinkFlows(fromId, targetId);
+      setFlows((p) => mergeLinkPair(p, source, target));
+      toast.push("Link removed", { variant: "success" });
+    } catch (e) {
+      if (snapshot) setFlows(snapshot);
+      toast.push(e.message || "Could not remove link", { variant: "error" });
+    }
+  }, [toast]);
+
   // -------------------------------------------------------------------
   // Quick capture, keyboard shortcuts, recording start/stop/upload.
   // -------------------------------------------------------------------
@@ -590,6 +622,10 @@ export default function App() {
 
         {selected && (
           <DetailPanel flow={selected}
+            allFlows={flows}
+            onLinkFlow={(targetId) => linkFlow(selected.id, targetId)}
+            onUnlinkFlow={(targetId) => unlinkFlow(selected.id, targetId)}
+            onOpenFlow={(id) => setSel(id)}
             onUpdate={(u) => update(selected.id, u)}
             onDeleteRequest={() => setConf(selected.id)}
             onClose={() => setSel(null)}

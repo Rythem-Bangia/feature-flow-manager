@@ -74,6 +74,13 @@ async function migrate() {
       key   TEXT PRIMARY KEY,
       value TEXT NOT NULL
     )`,
+    `CREATE TABLE IF NOT EXISTS flow_links (
+      flowId       TEXT NOT NULL,
+      linkedFlowId TEXT NOT NULL,
+      PRIMARY KEY (flowId, linkedFlowId),
+      FOREIGN KEY (flowId) REFERENCES flows(id) ON DELETE CASCADE,
+      FOREIGN KEY (linkedFlowId) REFERENCES flows(id) ON DELETE CASCADE
+    )`,
   ], "write");
 
   // Idempotent column additions for older databases.
@@ -105,7 +112,16 @@ function parseSteps(s) {
   catch { return []; }
 }
 
-function mapFlow(row, recs) {
+function flowSummary(row) {
+  return {
+    id: row.id,
+    title: row.title || "",
+    type: row.type || "feature",
+    status: row.status || "idea",
+  };
+}
+
+function mapFlow(row, recs, links = []) {
   return {
     id: row.id,
     createdAt: Number(row.createdAt),
@@ -118,7 +134,31 @@ function mapFlow(row, recs) {
     tags: parseTags(row.tags),
     type: row.type || "feature",
     recordings: recs,
+    links,
   };
+}
+
+async function loadLinkAdjacency() {
+  const r = await db.execute("SELECT flowId, linkedFlowId FROM flow_links");
+  const adj = new Map();
+  for (const row of r.rows) {
+    const a = row.flowId;
+    const b = row.linkedFlowId;
+    if (!adj.has(a)) adj.set(a, new Set());
+    if (!adj.has(b)) adj.set(b, new Set());
+    adj.get(a).add(b);
+    adj.get(b).add(a);
+  }
+  return adj;
+}
+
+function resolveLinkSummaries(flowId, adj, byId) {
+  const ids = adj.get(flowId);
+  if (!ids || ids.size === 0) return [];
+  return [...ids]
+    .map((id) => byId.get(id))
+    .filter(Boolean)
+    .sort((a, b) => a.title.localeCompare(b.title));
 }
 
 function mapRecording(row) {
@@ -138,6 +178,29 @@ function mapRecording(row) {
   };
 }
 
+export const LinksRepo = {
+  async link(a, b) {
+    await ready;
+    if (!a || !b || a === b) return;
+    const exists = await FlowsRepo.get(a);
+    const target = await FlowsRepo.get(b);
+    if (!exists || !target) throw new Error("Flow not found");
+    await db.execute({
+      sql: `INSERT OR IGNORE INTO flow_links (flowId, linkedFlowId) VALUES (?, ?), (?, ?)`,
+      args: [a, b, b, a],
+    });
+  },
+
+  async unlink(a, b) {
+    await ready;
+    await db.execute({
+      sql: `DELETE FROM flow_links
+            WHERE (flowId = ? AND linkedFlowId = ?) OR (flowId = ? AND linkedFlowId = ?)`,
+      args: [a, b, b, a],
+    });
+  },
+};
+
 export const FlowsRepo = {
   async list() {
     await ready;
@@ -151,7 +214,15 @@ export const FlowsRepo = {
       if (!recsByFlow.has(rec.flowId)) recsByFlow.set(rec.flowId, []);
       recsByFlow.get(rec.flowId).push(rec);
     }
-    return flowsRes.rows.map((f) => mapFlow(f, recsByFlow.get(f.id) || []));
+    const adj = await loadLinkAdjacency();
+    const summaries = new Map(
+      flowsRes.rows.map((f) => [f.id, flowSummary(f)]),
+    );
+    return flowsRes.rows.map((f) => mapFlow(
+      f,
+      recsByFlow.get(f.id) || [],
+      resolveLinkSummaries(f.id, adj, summaries),
+    ));
   },
 
   async get(id) {
@@ -162,7 +233,18 @@ export const FlowsRepo = {
       sql: "SELECT id, flowId, recordedAt, durationMs, stepCount, hasAudio, mimeType, sizeBytes, originalSizeBytes, bitrateKbps, label, posterDataUrl FROM recordings WHERE flowId = ? ORDER BY recordedAt ASC",
       args: [id],
     });
-    return mapFlow(flowRes.rows[0], recsRes.rows.map(mapRecording));
+    const adj = await loadLinkAdjacency();
+    const linkedIds = adj.get(id);
+    let links = [];
+    if (linkedIds && linkedIds.size > 0) {
+      const placeholders = [...linkedIds].map(() => "?").join(",");
+      const linkedRes = await db.execute({
+        sql: `SELECT id, title, type, status FROM flows WHERE id IN (${placeholders})`,
+        args: [...linkedIds],
+      });
+      links = linkedRes.rows.map(flowSummary).sort((a, b) => a.title.localeCompare(b.title));
+    }
+    return mapFlow(flowRes.rows[0], recsRes.rows.map(mapRecording), links);
   },
 
   async insert(input) {

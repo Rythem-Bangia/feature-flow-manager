@@ -49,6 +49,20 @@ export const api = {
     return jsonOrThrow(res);
   },
 
+  async linkFlows(fromId, targetId) {
+    const res = await fetch(`${BASE}/flows/${fromId}/links`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ targetId }),
+    });
+    return jsonOrThrow(res);
+  },
+
+  async unlinkFlows(fromId, targetId) {
+    const res = await fetch(`${BASE}/flows/${fromId}/links/${targetId}`, { method: "DELETE" });
+    return jsonOrThrow(res);
+  },
+
   async uploadRecording(flowId, blob, meta) {
     const fd = new FormData();
     fd.append("video", blob, `${flowId}.webm`);

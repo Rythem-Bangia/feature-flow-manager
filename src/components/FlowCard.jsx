@@ -7,6 +7,7 @@ export function FlowCard({ flow, selected, onClick, onStatusChange, onDragStart,
   const t = FLOW_TYPES[flow.type] || FLOW_TYPES.feature;
   const keys = statusKeysFor(flow.type);
   const recCount = flow.recordings?.length || 0;
+  const linkCount = flow.links?.length || 0;
   return (
     <div className="fc" onClick={onClick}
       draggable={!!onDragStart}
@@ -41,6 +42,11 @@ export function FlowCard({ flow, selected, onClick, onStatusChange, onDragStart,
           {s.label}
         </span>
         {flow.notes && <span style={{ fontSize:9, color:C.dim }}>✎</span>}
+        {linkCount > 0 && (
+          <span title={`${linkCount} linked flow${linkCount === 1 ? "" : "s"}`} style={{ fontSize:9, color:C.accent, display:"inline-flex", alignItems:"center", gap:2 }}>
+            ⛓ {linkCount}
+          </span>
+        )}
         {recCount > 0 && (
           <span title={`${recCount} recording${recCount === 1 ? "" : "s"}`} style={{ fontSize:9, color:C.danger, display:"inline-flex", alignItems:"center", gap:2 }}>
             ⏺ {recCount}

@@ -31,6 +31,7 @@ export function buildExport({ flows, workspace }) {
       description: f.description || "",
       notes: f.notes || "",
       tags: f.tags || [],
+      linkIds: (f.links || []).map((l) => l.id),
       recordings: (f.recordings || []).map((r) => ({
         id: r.id,
         label: r.label || "",

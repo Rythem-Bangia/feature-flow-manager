@@ -6,6 +6,7 @@ export function ListRow({ flow, selected, onClick, delay, checked, onToggleCheck
   const p = PRIORITY[flow.priority || "medium"];
   const t = FLOW_TYPES[flow.type] || FLOW_TYPES.feature;
   const recCount = flow.recordings?.length || 0;
+  const linkCount = flow.links?.length || 0;
   return (
     <div className="fc" onClick={onClick}
       style={{ display:"flex", alignItems:"center", gap:10, padding:"10px 14px", background: checked ? C.surfaceEl : (selected ? C.surfaceEl : C.surface), border:`1px solid ${checked ? C.accent + "55" : (selected ? C.accent + "44" : C.border)}`, borderRadius:10, marginBottom:6, animation:`fadeUp .25s ${delay}ms both`, borderLeft:`3px solid ${t.color}` }}>
@@ -25,6 +26,7 @@ export function ListRow({ flow, selected, onClick, delay, checked, onToggleCheck
         <span key={t} style={{ fontSize:9, padding:"1px 7px", borderRadius:20, background:C.surfaceEl, color:C.muted, border:`1px solid ${C.border}`, flexShrink:0 }}>{t}</span>
       ))}
       {flow.notes && <span style={{ fontSize:9, color:C.dim, flexShrink:0 }}>✎</span>}
+      {linkCount > 0 && <span title={`${linkCount} linked`} style={{ fontSize:9, color:C.accent, flexShrink:0 }}>⛓ {linkCount}</span>}
       {recCount > 0 && <span title={`${recCount} recording${recCount === 1 ? "" : "s"}`} style={{ fontSize:9, color:C.danger, flexShrink:0 }}>⏺ {recCount}</span>}
       <span style={{ fontFamily:"ui-monospace,monospace", fontSize:9, color:C.dim, flexShrink:0 }}>{flow.id}</span>
       <span style={{ fontSize:10, color:C.dim, flexShrink:0 }}>{timeAgo(flow.createdAt)}</span>
